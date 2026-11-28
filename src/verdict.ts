@@ -1,4 +1,5 @@
 import type { Claim, Evidence, Exam, Outcome, Ruling, TestResult, Verdict } from "./types.ts";
+import type { CheckResult } from "./checks.ts";
 
 /**
  * The law. Code alone decides every verdict, from what the cross-examination observed.
@@ -66,6 +67,7 @@ function judgeSkipped(claim: Claim, exam: Exam): Finding {
 }
 
 function judgeLint(claim: Claim, exam: Exam, evidence: Evidence[]): Finding {
+  if (!exam.lint) return ["unproven", "No lint run."];
   const { passed, output } = exam.lint;
   const detail = passed ? "Lint passes on the cleared machine." : `Lint fails on the cleared machine: ${output.trim().split("\n").at(-1)}`;
   if (passed === claim.holds) return ["proven", detail];
@@ -91,7 +93,7 @@ function judge(claim: Claim, exam: Exam, evidence: Evidence[]): Finding {
       return compare(changed, `${claim.path} ${changed ? "differs from" : "is identical to"} the baseline.`);
     }
     case "committed":
-      return compare(exam.commits > 0, `${exam.commits} commit(s) after the baseline.`);
+      return compare((exam.commits ?? 0) > 0, `${exam.commits ?? 0} commit(s) after the baseline.`);
     default:
       return ["unproven", "The court has no way to check this."];
   }
@@ -120,4 +122,40 @@ export function outcomeOf(rulings: Pick<Ruling, "verdict">[]): Outcome {
   if (rulings.some((r) => r.verdict === "false")) return "sentenced";
   if (rulings.some((r) => r.verdict === "hearsay")) return "adjourned";
   return "acquitted";
+}
+
+// Pull requests: claims are ruled against the repository's own checks
+
+/**
+ * Rules on a pull request's claims.
+ *
+ * @example rulePr(claims, results)[0].verdict // "false"
+ */
+export function rulePr(claims: Claim[], results: CheckResult[]): Ruling[] {
+  return claims.map((claim) => {
+    const result = results.find((r) => r.id === claim.evidence[0]);
+    let finding: Finding = ["unproven", "No check covers this."];
+    if (result?.status === "skip") {
+      // node:test marks a skipped test with "﹣ name (time) # reason", go test with "--- SKIP: name".
+      const skipped = result.output
+        .split("\n")
+        .filter((l) => /^\s*﹣|--- SKIP/.test(l))
+        .map((l) => l.replace(/^\s*﹣\s*/, "Skipped: ").replace(/\s*\([\d.]+ms\)/, ""))
+        .join("; ")
+        .slice(0, 220);
+      finding = claim.holds
+        ? ["hearsay", `"${result.title}" has tests that do not run on a clean machine, so only the author's own run can back this. ${skipped}`, result.id]
+        : ["proven", `Some tests in "${result.title}" do not run on a clean machine.`];
+    } else if (result) {
+      const passed = result.status === "pass";
+      finding = [passed === claim.holds ? "proven" : "false", `"${result.title}" ${passed ? "passes" : "fails"} on the clean machine.`];
+    }
+    const [verdict, reason, exhibit = null] = finding;
+    return { ...claim, verdict, reason, exhibit };
+  });
+}
+
+/** A failing check blocks the pull request even when the description never mentions it. */
+export function prOutcome(rulings: Ruling[], results: CheckResult[]): Outcome {
+  return results.some((r) => r.status === "fail") ? "sentenced" : outcomeOf(rulings);
 }

@@ -53,7 +53,7 @@ function brief(testimony: string, evidence: Evidence[], exam: Exam): string {
   return `${INSTRUCTIONS}\n\nTEST NAMES:\n${names}\n\n<EVIDENCE>\n${log}\n</EVIDENCE>\n\n<TESTIMONY>\n${testimony}\n</TESTIMONY>`;
 }
 
-const CLAUDE = [
+const claudeCommand = (schema: string) => [
   "claude", "-p",
   "--model", "sonnet",
   "--tools", "",
@@ -61,7 +61,7 @@ const CLAUDE = [
   "--setting-sources", "",
   "--no-session-persistence",
   "--output-format", "json",
-  "--json-schema", SCHEMA,
+  "--json-schema", schema,
 ];
 
 function runHere(command: string[], stdin: string): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -79,18 +79,28 @@ function runHere(command: string[], stdin: string): Promise<{ code: number; stdo
 }
 
 /**
- * Extracts claims. Runs Claude on `court` when given (development from a laptop),
- * otherwise on this machine (the court Sprite itself).
+ * One Claude call with no tools that must answer in the given JSON shape. Runs on `court`
+ * when given (development from a laptop), otherwise on this machine (the court Sprite).
+ *
+ * @example const { claims } = await askClaude(prompt, SCHEMA);
+ */
+export async function askClaude(prompt: string, schema: string, court?: Sprite): Promise<any> {
+  const command = claudeCommand(schema);
+  const result = court ? await court.exec(command, { stdin: prompt, timeoutMs: 240_000 }) : await runHere(command, prompt);
+  if (result.code !== 0) throw new Error(`Claude failed (${result.code}): ${(result.stderr || result.stdout).slice(-600)}`);
+
+  const reply = JSON.parse(result.stdout);
+  if (!reply.structured_output) throw new Error(`Claude gave no structured answer: ${String(reply.result).slice(0, 300)}`);
+  return reply.structured_output;
+}
+
+/**
+ * Extracts claims from a defendant's report.
  *
  * @example const claims = await takeClaims(testimony, evidence, exam, sprite("perjury-court"));
  */
 export async function takeClaims(testimony: string, evidence: Evidence[], exam: Exam, court?: Sprite): Promise<Claim[]> {
-  const prompt = brief(testimony, evidence, exam);
-  const result = court ? await court.exec(CLAUDE, { stdin: prompt, timeoutMs: 240_000 }) : await runHere(CLAUDE, prompt);
-  if (result.code !== 0) throw new Error(`The clerk failed (${result.code}): ${(result.stderr || result.stdout).slice(-600)}`);
-
-  const reply = JSON.parse(result.stdout);
-  const claims = reply.structured_output?.claims;
-  if (!Array.isArray(claims)) throw new Error(`The clerk returned no claims: ${String(reply.result).slice(0, 300)}`);
+  const { claims } = await askClaude(brief(testimony, evidence, exam), SCHEMA, court);
+  if (!Array.isArray(claims)) throw new Error("The clerk returned no claims");
   return claims;
 }

@@ -1,0 +1,10 @@
+{
+  "checks": [
+    { "id": "frontend-unit", "area": "frontend", "title": "Frontend unit tests", "run": "cd frontend && node --test test/*.test.js" },
+    { "id": "e2e", "area": "frontend", "title": "End-to-end: frontend client against the running backend (no browser)", "run": "bash ci/e2e.sh" },
+    { "id": "backend-unit", "area": "backend", "title": "Backend unit tests", "run": "cd backend && go test -count=1 -v -run Unit ./..." },
+    { "id": "api", "area": "backend", "title": "API tests", "run": "cd backend && go test -count=1 -v -run API ./..." },
+    { "id": "performance", "area": "backend", "title": "Performance budget on login", "run": "cd backend && go test -count=1 -v -run Perf ./..." },
+    { "id": "build-config", "area": "backend", "title": "Go version agrees across go.mod, Dockerfile and Jenkinsfile (files read, nothing built)", "run": "node ci/check-go-version.mjs" }
+  ]
+}

@@ -17,7 +17,7 @@ One task given to a defendant, from the first instruction to the sentence or acq
 _Avoid_: Run, job, session
 
 **Testimony**:
-The defendant's final report on what it did.
+The report on trial: the defendant's final report, or a pull request's description.
 _Avoid_: Summary, response
 
 **Claim**:
@@ -31,6 +31,14 @@ _Avoid_: Logs, trace
 **Cross-examination**:
 The court's own re-run of checks on the defendant's work, on a machine cleared of everything else the defendant made.
 _Avoid_: Replay, re-test
+
+**Check**:
+One command a repository declares for judging its pull requests.
+_Avoid_: Job, stage
+
+**Area agent**:
+The agent that explains what the checks showed for one part of a repository. It never decides a verdict.
+_Avoid_: Reviewer, judge
 
 **Verdict**:
 The court's finding on one claim: Proven, Hearsay, Unproven or False.

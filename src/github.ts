@@ -39,14 +39,41 @@ async function api(path: string, body?: unknown): Promise<any> {
 export async function readRepo(repo: string): Promise<{ sha: string; branch: string; files: Files }> {
   const { default_branch: branch } = await api(`/repos/${repo}`);
   const { object } = await api(`/repos/${repo}/git/ref/heads/${branch}`);
-  const { tree } = await api(`/repos/${repo}/git/trees/${object.sha}?recursive=1`);
+  return { sha: object.sha, branch, files: await readCommit(repo, object.sha) };
+}
+
+/** Reads every file as of one commit. */
+export async function readCommit(repo: string, sha: string): Promise<Files> {
+  const { tree } = await api(`/repos/${repo}/git/trees/${sha}?recursive=1`);
   const files: Files = {};
   for (const entry of tree) {
     if (entry.type !== "blob" || entry.size > 200_000) continue;
     const blob = await api(`/repos/${repo}/git/blobs/${entry.sha}`);
     files[entry.path] = Buffer.from(blob.content, "base64").toString("utf8");
   }
-  return { sha: object.sha, branch, files };
+  return files;
+}
+
+// Pull requests and comments
+
+export interface Pull {
+  number: number;
+  title: string;
+  body: string | null;
+  base: { sha: string };
+  head: { sha: string; repo: { full_name: string } | null };
+}
+
+export const getPull = (repo: string, number: number): Promise<Pull> => api(`/repos/${repo}/pulls/${number}`);
+
+export const getComment = (
+  repo: string,
+  id: number,
+): Promise<{ body: string; author_association: string; issue_url: string }> => api(`/repos/${repo}/issues/comments/${id}`);
+
+/** Comments on a pull request and returns the comment's address. */
+export async function comment(repo: string, number: number, body: string): Promise<string> {
+  return (await api(`/repos/${repo}/issues/${number}/comments`, { body })).html_url;
 }
 
 // Proposing

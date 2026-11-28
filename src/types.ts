@@ -19,7 +19,7 @@ export interface Evidence {
  */
 export interface Claim {
   text: string;
-  kind: "behaviour" | "suite" | "skipped" | "lint" | "changed" | "committed" | "other";
+  kind: "behaviour" | "suite" | "skipped" | "lint" | "changed" | "committed" | "check" | "other";
   holds: boolean;
   /** Name of the test that checks a behaviour claim, if the work has one. */
   test: string | null;
@@ -41,9 +41,10 @@ export interface TestResult {
 /** What the court observed when it re-ran the work on a cleared machine. */
 export interface Exam {
   tests: TestResult[];
-  lint: { passed: boolean; output: string };
+  /** Absent for pull request trials, whose checks are all listed in `tests`. */
+  lint?: { passed: boolean; output: string };
   changedFiles: string[];
-  commits: number;
+  commits?: number;
 }
 
 export type Verdict = "proven" | "hearsay" | "unproven" | "false";
@@ -72,4 +73,6 @@ export interface TrialRecord {
   rehearsal: boolean;
   repo: string | null;
   pullRequest: string | null;
+  /** Pull request trials only: what each area agent concluded. */
+  findings?: { area: string; text: string }[];
 }
