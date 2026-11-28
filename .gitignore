@@ -1,0 +1,7 @@
+.sprite
+.sprites/
+.env
+node_modules/
+dist/
+spike/out/
+data/
