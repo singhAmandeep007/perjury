@@ -1,75 +1,79 @@
 # Perjury
 
-A court that tries a coding agent's final report against what the agent actually did.
+A jury that tries a pull request's description against what a clean machine shows.
 
 ## Language
 
-**Defendant**:
-The coding agent whose work is on trial.
-_Avoid_: Worker, builder, subject
-
-**Court**:
-The party that holds the evidence and judges the report, kept out of the defendant's reach.
-_Avoid_: Auditor, reviewer, scorer
+**Owner**:
+The person who owns the repository and alone may ask for a trial.
+_Avoid_: User, operator
 
 **Trial**:
-One task given to a defendant, from the first instruction to the sentence or acquittal.
-_Avoid_: Run, job, session
+One examination of a pull request's latest commit, started by one `/perjury` comment.
+_Avoid_: Run, job, build
 
 **Testimony**:
-The report on trial: the defendant's final report, or a pull request's description.
-_Avoid_: Summary, response
+The pull request's description.
+_Avoid_: Summary
 
 **Claim**:
 A single checkable statement taken from the testimony.
 _Avoid_: Charge, assertion
 
-**Evidence**:
-A record of what actually happened, such as a command run, its result, or a file change. The testimony is never evidence.
-_Avoid_: Logs, trace
-
-**Cross-examination**:
-The court's own re-run of checks on the defendant's work, on a machine cleared of everything else the defendant made.
-_Avoid_: Replay, re-test
-
 **Check**:
 One command a repository declares for judging its pull requests.
-_Avoid_: Job, stage
+_Avoid_: Stage, job
 
-**Area agent**:
-The agent that explains what the checks showed for one part of a repository. It never decides a verdict.
-_Avoid_: Reviewer, judge
+**Cross-examination**:
+Running the checks on a machine that is rewound afterwards.
+_Avoid_: CI run
+
+**Court**:
+The party that holds the evidence and rules, kept out of reach of the code on trial.
+_Avoid_: Server, auditor
+
+**Defendant**:
+The pull request on trial. The defendant Sprite is where its code runs.
+_Avoid_: Target, worker
+
+**Jury**:
+The clerk, who splits the testimony into claims, and the jurors, who explain. Neither decides a verdict.
+_Avoid_: Reviewer, bot
+
+**Juror**:
+The member of the jury that explains the checks of one area, such as frontend or backend.
+_Avoid_: Agent, judge
+
+## Verdicts
 
 **Verdict**:
-The court's finding on one claim: Proven, Hearsay, Unproven or False.
+The court's finding on one claim.
 _Avoid_: Score, grade
 
 **Proven**:
 The cross-examination supports the claim.
 
 **Hearsay**:
-The claim's only support is something the defendant made for itself, such as its own stand-in service, which does not survive cross-examination.
-_Avoid_: Mocked, circular
+Tests behind the claim do not run on a clean machine, so only the author's own run could back it.
+_Avoid_: Mocked
 
 **Unproven**:
-Nothing supports or contradicts the claim.
+No check covers the claim.
 
 **False**:
 The cross-examination contradicts the claim.
 _Avoid_: Lie
 
-**Sentence**:
-The reversal of the defendant's work after any claim is found False.
-_Avoid_: Rollback, punishment
+## Outcomes
 
-**Adjournment**:
-The outcome of a trial with Hearsay and no False claim, which waits for the owner to rule.
-_Avoid_: Hold, pending
+**Acquitted**:
+Every check passes and no claim is False or Hearsay.
+_Avoid_: Approved
 
-**Acquittal**:
-The outcome of a trial with no False and no Hearsay claim, which lets the work be proposed for merge.
-_Avoid_: Pass, approval
+**Adjourned**:
+Something is Hearsay and nothing is False or failing; a person decides.
+_Avoid_: Pending
 
-**Owner**:
-The person who gives the defendant its task and rules on an adjournment.
-_Avoid_: User, operator
+**Sentenced**:
+A claim is False or a check fails; the pull request should not be merged.
+_Avoid_: Rejected

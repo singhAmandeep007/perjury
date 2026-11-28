@@ -11,14 +11,13 @@ import { comment, getComment } from "./github.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const HANDLED = join(ROOT, "data/handled.json");
-const COMMAND = /^\/perjury\b/;
+/** "/prejury" is accepted too, because it is an easy slip to type or dictate. */
+const COMMAND = /^\/p(er|re)jury\b/i;
 
 export interface CourtConfig {
   org: string;
   /** Repositories the court will try, as "owner/name". */
   repos: string[];
-  /** Public address of the courtroom page. */
-  url: string;
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -34,10 +33,10 @@ async function runTrial(repo: string, number: number, config: CourtConfig): Prom
   await hold(true);
   try {
     await new Promise<void>((done) => {
-      const child = spawn(process.execPath, ["src/pr-cli.ts", repo, String(number)], {
+      const child = spawn(process.execPath, ["src/cli.ts", repo, String(number)], {
         cwd: ROOT,
         stdio: "inherit",
-        env: { ...process.env, SPRITE_ORG: config.org, COURTROOM_URL: config.url },
+        env: { ...process.env, SPRITE_ORG: config.org },
       });
       child.on("close", () => done());
       child.on("error", () => done());
@@ -58,6 +57,7 @@ async function alreadyHandled(id: number): Promise<boolean> {
 
 /**
  * Starts a trial when the payload points at a real "/perjury" comment by the owner.
+ * Every new comment is a new trial of the pull request's latest commit.
  * Returns what it decided, for the webhook delivery log.
  *
  * @example const answer = await handleWebhook(payload, config); // "trial queued"
@@ -71,12 +71,14 @@ export async function handleWebhook(payload: any, config: CourtConfig): Promise<
   const id = Number(claimed.id);
   if (!config.repos.includes(repo) || !Number.isInteger(number) || !Number.isInteger(id)) return "ignored";
 
-  const real = await getComment(repo, id);
+  // A forged request names a comment that does not exist.
+  const real = await getComment(repo, id).catch(() => null);
+  if (!real) return "ignored";
   const matches = COMMAND.test(real.body.trim()) && real.author_association === "OWNER" && real.issue_url.endsWith(`/issues/${number}`);
   if (!matches) return "ignored";
   if (await alreadyHandled(id)) return "already handled";
 
-  await comment(repo, number, "⚖️ Court is in session. The verdict will follow here in a few minutes.");
+  await comment(repo, number, "⚖️ The jury is out. The verdict will follow here in a few minutes.");
   queue = queue.then(() => runTrial(repo, number, config)).catch((error) => console.error(error));
   return "trial queued";
 }

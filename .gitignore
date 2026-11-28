@@ -3,6 +3,5 @@
 .env
 node_modules/
 dist/
-spike/out/
 data/
 court.json

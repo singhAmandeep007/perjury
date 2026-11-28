@@ -2,13 +2,13 @@
   "name": "perjury",
   "private": true,
   "type": "module",
-  "description": "Your agent said the tests passed. Did they?",
+  "description": "A jury for pull requests: comment /perjury and every claim is checked.",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "trial": "node src/cli.ts"
+    "try": "node src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

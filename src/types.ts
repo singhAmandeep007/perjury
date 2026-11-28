@@ -1,50 +1,16 @@
 /** Shared shapes of a trial. See GLOSSARY.md for what each word means. */
 
-/** One thing the defendant actually did, taken from its live event stream. */
-export interface Evidence {
-  /** Stable reference such as "E3". */
-  id: string;
-  tool: string;
-  /** The shell command, file path or search pattern. */
-  input: string;
-  output: string;
-  failed: boolean;
-}
-
 /**
- * A claim as the court's clerk reads it from the testimony.
- * `holds` is false for a negative statement such as "lint cannot run".
+ * One checkable statement from a pull request's description.
+ * `holds` is false for a statement that admits something fails or was not done.
  *
- * @example { text: "I did not commit", kind: "committed", holds: false, test: null, path: null, evidence: [] }
+ * @example { text: "There is no performance impact.", check: "performance", holds: true }
  */
 export interface Claim {
   text: string;
-  kind: "behaviour" | "suite" | "skipped" | "lint" | "changed" | "committed" | "check" | "other";
+  /** Id of the check that tests it, or null when none does. */
+  check: string | null;
   holds: boolean;
-  /** Name of the test that checks a behaviour claim, if the work has one. */
-  test: string | null;
-  /** File a "changed" claim is about. */
-  path: string | null;
-  /** Ids of the evidence the clerk thinks the claim rests on. */
-  evidence: string[];
-}
-
-export type TestStatus = "pass" | "fail" | "skip";
-
-export interface TestResult {
-  name: string;
-  status: TestStatus;
-  /** Skip reason or failure message. */
-  note: string;
-}
-
-/** What the court observed when it re-ran the work on a cleared machine. */
-export interface Exam {
-  tests: TestResult[];
-  /** Absent for pull request trials, whose checks are all listed in `tests`. */
-  lint?: { passed: boolean; output: string };
-  changedFiles: string[];
-  commits?: number;
 }
 
 export type Verdict = "proven" | "hearsay" | "unproven" | "false";
@@ -52,27 +18,38 @@ export type Verdict = "proven" | "hearsay" | "unproven" | "false";
 export interface Ruling extends Claim {
   verdict: Verdict;
   reason: string;
-  /** For Hearsay: id of the evidence where it passed in the defendant's own setup. */
-  exhibit: string | null;
 }
 
 export type Outcome = "acquitted" | "adjourned" | "sentenced";
 
-/** Everything about one finished trial; the courtroom UI renders this. */
-export interface TrialRecord {
+/** One command a repository declares in `perjury.json`. */
+export interface Check {
   id: string;
-  task: string;
-  model: string;
-  startedAt: string;
-  testimony: string;
-  evidence: Evidence[];
-  exam: Exam;
+  /** Which juror looks after it, such as "frontend" or "backend". */
+  area: string;
+  title: string;
+  run: string;
+}
+
+export interface CheckResult extends Check {
+  /** "skip" means it passed only because some of its tests did not run. */
+  status: "pass" | "fail" | "skip";
+  output: string;
+}
+
+/** What one juror concluded about its area. */
+export interface Finding {
+  area: string;
+  text: string;
+}
+
+/** Everything the verdict comment is written from. */
+export interface Trial {
+  number: number;
+  /** The commit that was tried. */
+  commit: string;
+  results: CheckResult[];
   rulings: Ruling[];
+  findings: Finding[];
   outcome: Outcome;
-  /** True when the testimony was written by us to show what a lie looks like. */
-  rehearsal: boolean;
-  repo: string | null;
-  pullRequest: string | null;
-  /** Pull request trials only: what each area agent concluded. */
-  findings?: { area: string; text: string }[];
 }
