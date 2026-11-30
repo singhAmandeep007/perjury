@@ -21,6 +21,8 @@ export interface CourtConfig {
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+/** Trials queued or running; the Sprite is held awake while this is above zero. */
+let waiting = 0;
 const seen = new Set<number>();
 
 /** Keeps the Sprite awake while a trial runs with no request open. */
@@ -29,21 +31,32 @@ function hold(on: boolean): Promise<void> {
   return new Promise((done) => execFile("sprite-env", args, () => done()));
 }
 
-async function runTrial(repo: string, number: number, config: CourtConfig): Promise<void> {
-  await hold(true);
-  try {
-    await new Promise<void>((done) => {
-      const child = spawn(process.execPath, ["src/cli.ts", repo, String(number)], {
-        cwd: ROOT,
-        stdio: "inherit",
-        env: { ...process.env, SPRITE_ORG: config.org },
-      });
-      child.on("close", () => done());
-      child.on("error", () => done());
+function runTrial(repo: string, number: number, config: CourtConfig): Promise<void> {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, ["src/cli.ts", repo, String(number)], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: { ...process.env, SPRITE_ORG: config.org },
     });
-  } finally {
-    await hold(false);
-  }
+    child.on("close", () => done());
+    child.on("error", () => done());
+  });
+}
+
+/**
+ * Queues a trial. The hold must be taken before the webhook request is answered: a Sprite
+ * with no open request pauses at once, and a paused trial never finishes.
+ */
+async function enqueue(repo: string, number: number, config: CourtConfig): Promise<void> {
+  waiting++;
+  await hold(true);
+  queue = queue
+    .then(() => hold(true))
+    .then(() => runTrial(repo, number, config))
+    .catch((error) => console.error(error))
+    .finally(async () => {
+      if (--waiting === 0) await hold(false);
+    });
 }
 
 async function alreadyHandled(id: number): Promise<boolean> {
@@ -78,7 +91,7 @@ export async function handleWebhook(payload: any, config: CourtConfig): Promise<
   if (!matches) return "ignored";
   if (await alreadyHandled(id)) return "already handled";
 
+  await enqueue(repo, number, config);
   await comment(repo, number, "⚖️ The jury is out. The verdict will follow here in a few minutes.");
-  queue = queue.then(() => runTrial(repo, number, config)).catch((error) => console.error(error));
   return "trial queued";
 }
